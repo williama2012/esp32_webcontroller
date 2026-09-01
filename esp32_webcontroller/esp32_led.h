@@ -12,7 +12,7 @@
  #define PSTR // Make Arduino Due happy
 #endif
 
-#define PIN 14
+#define PIN 25
 
 
 // MATRIX DECLARATION:
@@ -55,7 +55,7 @@ const uint16_t colors[] = {
 void led_init() {
   matrix.begin();
   matrix.setTextWrap(false);
-  matrix.setBrightness(10);
+  matrix.setBrightness(100);
   matrix.setTextColor(colors[0]);
 }
 
