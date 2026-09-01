@@ -6,10 +6,10 @@
 #include "esp32_server.h"
 #include "esp32_net.h"
 #include "esp32_timer.h"
-//#include "esp32_site.h"
-//#include "esp32_led.h"
+#include "esp32_site.h"
+#include "esp32_led.h"
 //#include "esp32_lcd.h"
-#include "esp32_onewire.h"
+//#include "esp32_onewire.h"
 //#include "esp32_dht.h"
 
 #define SERIAL_BAUDRATE 115200
@@ -94,7 +94,7 @@ void MatrixWrite(const String& text, const String& color = "", int x = 0, int y 
 
 
   uint16_t color_num = strtol(color.c_str(), NULL, 16);
-  Serial.println("[write] '" + String(text) + "' | " + color + " | " + String(color_num) + " | " + String(x) + " | " + String(y) + " | " + String(clear) + " | " + String(loop)); 
+
   if (color_num != 0) {
     led_print(text, color_num, x, y, clear, loop);
   } else {
@@ -110,7 +110,7 @@ void MatrixWrite(const String& text, const String& color = "", int x = 0, int y 
   send_body(jsonField("status", "LED library not enablded", false));
 }
 
-void MatrixPost(uint16_t x, uint16_t y, uint16_t r = 255, uint16_t g = 255, uint16_t b = 255, bool hold = false) {
+void MatrixPost(uint16_t x, uint16_t y, uint16_t r = 255, uint16_t g = 255, uint16_t b = 255) {
   doBlink = true;
 
   #ifdef ESP32_LED_H
@@ -124,6 +124,36 @@ void MatrixPost(uint16_t x, uint16_t y, uint16_t r = 255, uint16_t g = 255, uint
     + jsonField("g", String(g), true)
     + jsonField("b", String(b), false));
 }
+
+void MatrixPosti(uint16_t r = 255, uint16_t g = 255, uint16_t b = 255, String str = "") {
+  doBlink = true;
+  
+  #ifdef ESP32_LED_H
+
+  char separator = ',';
+
+  while (str.length() > 0) {
+    int index = str.indexOf(separator);
+
+    if (index == -1) {
+      set_pixel_i(str.toInt(), r, g, b);
+      break;
+    } else {
+      String point = str.substring(0, index);
+      set_pixel_i(point.toInt(), r, g, b);
+      str = str.substring(index + 1);
+    }
+  }
+
+  #endif
+
+  send_body(
+    jsonField("str", String(str), true)
+    + jsonField("r", String(r), true)
+    + jsonField("g", String(g), true)
+    + jsonField("b", String(b), false));
+}
+
 
 void IntegerPost(int pin, int value) {
 
@@ -190,8 +220,6 @@ void AnalogReadPost() {
   String pinStr = server.arg("pins");
   pinStr.replace("[", "");
   pinStr.replace("]", "");
-
-  Serial.println("pins:" + pinStr);
 
   int i = pinStr.indexOf(",");
   String part;
@@ -361,10 +389,20 @@ void handleMatrixPost() {
   int r = server.arg("r").toInt();
   int g = server.arg("g").toInt();
   int b = server.arg("b").toInt();
-  int h = server.arg("h").toInt();
   
-  MatrixPost(x, y, r, g, b, h > 0);
+  MatrixPost(x, y, r, g, b);
 }
+
+void handleMatrixPosti() {
+  counters[2]++;
+  String points = server.arg("p");
+  int r = server.arg("r").toInt();
+  int g = server.arg("g").toInt();
+  int b = server.arg("b").toInt();
+  
+  MatrixPosti(r, g, b, points);
+}
+
 
 void handleIntegerPost() {
   counters[2]++;
@@ -594,6 +632,8 @@ void SetupServer() {
   server.on("/id", HTTP_GET, handleGetId);
 
   server.on("/mat", HTTP_POST, handleMatrixPost);
+  server.on("/mati", HTTP_POST, handleMatrixPosti);
+
   server.on("/write", HTTP_POST, handleMatrixWrite);
   
   server.on("/integer", HTTP_POST, handleIntegerPost);
