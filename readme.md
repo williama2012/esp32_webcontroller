@@ -1,165 +1,115 @@
 # ESP32 Web Controller
 
-A C/Arduino firmware for the ESP32 that connects to your WiFi network and exposes a **REST API + web interface** for reading and writing hardware I/O in real time — control GPIO pins, sensors, LED matrices, servos, tone outputs, and more from any browser or HTTP client on your network.
+An Arduino-based ESP32 web server that provides real-time control and monitoring of GPIO pins, LED matrices, and sensor data through an embedded web interface. The firmware runs a dual-core architecture — WiFi and HTTP handling on Core 0, application logic on Core 1 — and serves a full web UI (HTML/CSS/JS) embedded in flash memory.
 
----
+## Key Concepts
 
-## Features
+- **Dual-core execution** — WiFi/server on Core 0, main loop on Core 1
+- **Modular hardware abstraction** — sensors and displays enabled via `#ifdef` preprocessor flags
+- **In-flash web assets** — HTML, CSS, and JS are embedded with `incbin` (no SD card needed)
+- **Command API** — string-parsed commands (`an`, `digital`, `lcd`, `led`, etc.) for pin and display control
 
-- **WiFi REST API** — full HTTP endpoint set for analog/digital read & write, servo control, tone generation, and more
-- **Built-in web interface** — browser-based control panel served directly from the ESP32 (no external server needed)
-- **LED matrix support** — set individual pixels by (x, y) coordinate or index, with full RGB and brightness control
-- **Sensor support** — DHT temperature/humidity, DS18B20 OneWire temperature, motion/microwave sensors, ultrasonic range
-- **LCD display** — 20x4 character LCD with backlight control, row/column printing, RSSI and network status display
-- **Dual-core architecture** — WiFi/HTTP server runs on Core 0, sensor polling and hardware I/O run on Core 1 (FreeRTOS)
-- **Timer system** — configurable non-blocking timers for polling intervals and periodic tasks
-- **Modular design** — hardware modules (LED, LCD, DHT, OneWire) are opt-in via `#include` — only compile what you need
-- **I2C scanner** — built-in utility to discover I2C device addresses on the bus
-- **Sitrep endpoint** — single call returns full device status: memory, mode, RSSI, IP, MAC, counters
+## Entry Points
 
----
+- [`esp32_webcontroller/esp32_webcontroller.ino`](esp32_webcontroller/esp32_webcontroller.ino) — Arduino sketch entry point (`setup` / `loop`)
+- [`esp32_webcontroller/index.js`](esp32_webcontroller/index.js) — Client-side UI logic (pin sliders, matrix editor, terminal)
+- [`esp32_webcontroller/index.html`](esp32_webcontroller/index.html) — Main controller page
+- [`esp32_webcontroller/matrix.html`](esp32_webcontroller/matrix.html) — LED matrix editor page
 
-## Hardware Support
+## Hardware Modules (compile-time enabled)
 
-| Module | Hardware |
-|---|---|
-| Temperature & Humidity | DHT11 / DHT22 |
-| Temperature (precision) | DS18B20 (OneWire) |
-| Motion | Microwave / PIR sensors |
-| Display | 20x4 I2C LCD |
-| LED Matrix | WS2812B / NeoPixel (via FastLED) |
-| Distance | HC-SR04 Ultrasonic |
-| Servos | Standard PWM servo motors |
-| Audio | Buzzer / tone output |
-
----
-
-## API Endpoints
-
-### GET
-
-| Endpoint | Description |
-|---|---|
-| `GET /id` | Returns device MAC address |
-| `GET /` | Serves LED matrix web interface |
-| `GET /ctrl` | Serves main control web interface |
-
-### POST
-
-| Endpoint | Params | Description |
+| Module | Header | Purpose |
 |---|---|---|
-| `POST /digitalout` | `pin`, `value` | Digital write to a pin (0 or 1) |
-| `POST /analogout` | `pin`, `value` | Analog write (PWM) to a pin |
-| `POST /analogin` | `pins` | Read analog values from one or more pins |
-| `POST /servo` | `pin`, `value` | Write servo position |
-| `POST /tone` | `pin`, `value` | Play tone at frequency (0 = stop) |
-| `POST /pulse` | `pin`, `value`, `time` | Output a timed pulse in microseconds |
-| `POST /sweep` | `servo`, `pwm`, `value`, `low`, `high`, `count`, `delay` | Sweep servo or PWM through a range |
-| `POST /mat` | `x`, `y`, `r`, `g`, `b`, `h` | Set LED matrix pixel by (x,y) with RGB color |
-| `POST /integer` | `pin`, `value` | Write integer value to pin |
-| `POST /data` | `src`, `type`, `var`, `val` | Receive sensor data from another device |
-| `POST /api` | `cmd` | Text command interface (see below) |
+| LED Matrix | `esp32_led.h` | 22×22 Adafruit NeoPixel matrix with per-pixel color and text scrolling |
+| LCD Display | `esp32_lcd.h` | I2C LCD (LiquidCrystal_I2C), currently commented out in the main include |
+| DHT Sensor | `esp32_dht.h`, `esp32_dht22.h` | DHT11/DHT22 temperature & humidity |
+| 1-Wire (DS18B20) | `esp32_onewire.h` | Dallas Temperature sensors over 1-Wire bus |
+| Timers | `esp32_timer.h` | Non-blocking timer class (up to 32 timers) |
 
-### API Command Interface (`POST /api`)
+## High-Level Architecture
 
-Send commands as plain text via the `cmd` parameter:
+The ESP32 runs an `WebServer` on port 80 with 15+ route handlers. Static web assets are compiled into the firmware binary via `incbin.h`. The device connects to WiFi, advertises itself via mDNS (`esp32.local`), and serves both a control panel and an LED matrix editor. It also acts as an HTTP client, polling external servers for sensor data (DHT, 1-Wire) to display on a local LCD.
 
-```
-digital <pin> <value>      # Digital write  (alias: di)
-analog <pin> <value>       # Analog write   (alias: an)
-tone <pin> <value>         # Tone output    (alias: to)
-lcd init                   # Initialize LCD
-lcd clear                  # Clear LCD
-lcd bl on|off              # LCD backlight
-lcd print <text> <row> <col>
-lcd show ip|mac|version|rssi
-led clear                  # Clear LED matrix
-led color <r,g,b,brightness>
-led set <x,y> <r,g,b>     # Set pixel by coordinate
-led seti <i> <r,g,b>      # Set pixel by index
-led brightness <value>
-mode <n>                   # Set operating mode
-timer <id> <ms>            # Set timer interval
-mem                        # Report free heap memory
-sitrep                     # Full device status report
-reset                      # Reboot device
-reset counters             # Reset API counters
-```
+See [docs/architecture.md](docs/architecture.md) for the full system diagram.
 
----
+## Configuration
+
+- [`esp32_webcontroller/secrets.h`](esp32_webcontroller/secrets.h) — WiFi SSID and password
+- [`esp32_webcontroller/sketch.yaml`](esp32_webcontroller/sketch.yaml) — PlatformIO/arduino-cli config (FQBN, port, libraries)
+- [`esp32_webcontroller/esp32_webcontroller.h`](esp32_webcontroller/esp32_webcontroller.h) — Version, pin mode table, module includes
 
 ## Getting Started
 
-### Requirements
+### Flashing
 
-- ESP32 development board
-- [Arduino IDE](https://www.arduino.cc/en/software) with ESP32 board support installed
-- Libraries (install via Arduino Library Manager):
-  - `ArduinoJson`
-  - `UrlEncode`
-  - `FastLED` (if using LED matrix)
-  - `DHT sensor library` (if using DHT sensor)
-  - `OneWire` + `DallasTemperature` (if using DS18B20)
-  - `LiquidCrystal_I2C` (if using LCD)
+Requires the ESP32 Arduino framework (3.3.11) and these libraries:
 
-### Setup
+- ArduinoJson (7.4.3)
+- UrlEncode (1.0.1)
+- Bonezegei_DHT11 (1.0.1)
+- LiquidCrystal_I2C (2.0.0)
+- incbin (0.1.2)
+- Adafruit NeoMatrix (1.3.3)
+- Adafruit NeoPixel (1.15.5)
+- Adafruit GFX Library (1.12.6)
+- Adafruit BusIO (1.17.4)
+- OneWire (2.3.8)
+- DallasTemperature (4.0.6)
 
-1. Clone or download this repository
-2. Open `esp32_webcontroller.ino` in Arduino IDE
-3. Copy `secrets.h.example` to `secrets.h` and fill in your WiFi credentials:
-   ```c
-   const char* ssid     = "YOUR_SSID";
-   const char* password = "YOUR_PASSWORD";
-   ```
-4. In `esp32_webcontroller.h`, uncomment the modules you want to use:
-   ```c
-   //#include "esp32_led.h"
-   //#include "esp32_lcd.h"
-   //#include "esp32_dht.h"
-   //#include "esp32_onewire.h"
-   ```
-5. Flash to your ESP32
-6. Open Serial Monitor (115200 baud) — the device IP address will be printed on connection
-7. Navigate to `http://<device-ip>` in your browser
+Connect the ESP32 to `COM3` (adjust in `sketch.yaml`) and flash with:
 
----
+```bash
+arduino-cli compile --fqbn esp32:esp32:esp32 -p COM3 esp32_webcontroller/
+```
 
-## Architecture
+### Web Interface
 
-The firmware uses the ESP32's dual-core capability via FreeRTOS:
+After flashing and connecting to WiFi:
 
-- **Core 0** — WiFi connection, HTTP server, handles all incoming API requests
-- **Core 1** — Main Arduino loop, sensor polling, hardware I/O, LCD updates, timer management
-
-This separation ensures the web server remains responsive even during hardware polling operations.
-
-Hardware modules are conditionally compiled using `#ifdef` guards — if a module header is not included, its code is completely excluded from the build, keeping firmware size minimal.
-
----
+1. Check serial output (115200 baud) for the device IP (e.g., `http://192.168.0.X:80`)
+2. Navigate to `/` for the LED matrix editor or `/ctrl` for the pin control panel
+3. The device is also reachable via mDNS at `http://esp32.local`
 
 ## Project Structure
 
 ```
 esp32_webcontroller/
-├── esp32_webcontroller.ino   # Main sketch — setup, loop, API command handlers
-├── esp32_webcontroller.h     # Core controller — server routes, WiFi setup, dual-core task
-├── esp32_server.h            # HTTP server helpers, JSON response builders
-├── esp32_net.h               # Outbound HTTP POST (for reporting data to external server)
-├── esp32_helpers.h           # String utilities, JSON builder, I2C scanner, indicator LED
-├── esp32_timer.h / .cpp      # Non-blocking timer system
-├── esp32_led.h               # WS2812B / NeoPixel LED matrix support
-├── esp32_lcd.h               # I2C LCD display support
-├── esp32_dht.h               # DHT temperature/humidity sensor
-├── esp32_onewire.h           # DS18B20 OneWire temperature sensor
-├── esp32_site.h              # Embedded web UI (HTML/CSS/JS served from flash)
-├── index.html / .js / .css   # Web interface source files
-├── matrix.html               # LED matrix control interface
-├── secrets.h                 # WiFi credentials (not committed)
-└── package.json              # Minification build script
+├── esp32_webcontroller.ino   # Main sketch (setup, loop, handlers)
+├── esp32_webcontroller.h     # Global declarations, route handlers
+├── esp32_server.h            # WebServer setup, response helpers
+├── esp32_site.h              # Embedded web assets (incbin)
+├── esp32_net.h               # HTTP client (net_get, net_post, post_data)
+├── esp32_helpers.h           # String parsing, JSON helpers, I2C scanner
+├── esp32_timer.h/.cpp        # Non-blocking timer class
+├── esp32_led.h               # 22x22 NeoPixel matrix driver
+├── esp32_lcd.h               # I2C LCD driver (disabled)
+├── esp32_dht.h / esp32_dht22.h  # DHT sensor drivers
+├── esp32_onewire.h           # DS18B20 1-Wire driver
+├── index.html / matrix.html  # Web UI pages
+├── index.js                  # Client-side JavaScript
+├── index.css                 # Web UI styles
+├── index.min.* / matrix.min.html  # Minified assets (embedded in firmware)
+├── secrets.h                 # WiFi credentials
+└── sketch.yaml               # Build configuration
 ```
 
----
+## API Endpoints
 
-## License
-
-MIT License — free to use, modify, and distribute.
+| Route | Method | Purpose |
+|---|---|---|
+| `/` | GET | LED matrix editor page |
+| `/ctrl` | GET | Pin control panel |
+| `/data` | GET | Sensor data (src=dht, src=onewire, src=ar, src=dr) |
+| `/id` | GET | Return MAC address |
+| `/mat` | POST | Set pixel color (x, y, r, g, b) |
+| `/mati` | POST | Set pixel by index (p, r, g, b) |
+| `/write` | POST | Matrix text output (text, color, x, y) |
+| `/analogout` | POST | Analog write (pin, value) |
+| `/digitalout` | POST | Digital write (pin, value) |
+| `/servo` | POST | Servo write (pin, value) |
+| `/analogin` | POST | Analog read (pins as comma-separated list) |
+| `/tone` | POST | Tone output (pin, frequency) |
+| `/integer` | POST | Integer write (pin, value) |
+| `/pulse` | POST | Pulse output (pin, value, time) |
+| `/sweep` | POST | Servo/LASER sweep (servo, pwm, low, high, count, delay) |
+| `/api` | POST | Command API (`an`, `digital`, `tone`, `lcd`, `led`, `reset`, `p`, `mode`, `timer`, `mem`, `scan_i2c`) |
