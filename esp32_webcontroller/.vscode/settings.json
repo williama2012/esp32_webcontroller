@@ -1,3 +1,4 @@
 {
-    "C_Cpp.intelliSenseEngine": "Tag Parser"
+    "C_Cpp.intelliSenseEngine": "Tag Parser",
+    "C_Cpp.default.compilerPath": "C:/Users/William/AppData/Local/Arduino15/internal/esp32_esp-x32_2601_97a2744abe7f8083/bin/xtensa-esp32-elf-g++"
 }   
