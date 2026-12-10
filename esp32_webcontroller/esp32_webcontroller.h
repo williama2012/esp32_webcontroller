@@ -62,6 +62,10 @@ void handleGetData() {
 
   if (src == "onewire") {
   #ifdef ESP32_ONEWIRE_H
+    if (!idx_i || idx_i == 0) {
+      idx_i = 14;
+    }
+    temp = ds_temp(idx_i);
     send_body(jsonField("temp", String(temp), false));
     return;
   #endif
