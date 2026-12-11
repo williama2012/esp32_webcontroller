@@ -34,7 +34,28 @@ StaticJsonDocument<256> doc;
 #pragma region Setup
 
 void SetupTimers() {
-  timers.AddTimer(0, 1000);
+
+  #ifdef ESP32_DHT_H
+    timers.AddTimer(0, 1000); /* DHT temp & hum variable update */
+  #endif
+
+  #ifdef ESP32_ONEWIRE_H
+    timers.AddTimer(1, 1000); /* OneWire temp variable update */
+  #endif
+  
+  #ifdef ESP32_LCD_H
+    timers.AddTimer(3, 1000); /* LCD display update */
+  #endif
+  
+  #ifdef ESP32_MQTT_H
+    #ifdef ESP32_DHT_H
+      timers.AddTimer(10, 6000); /* DHT temp & hum MQTT update */
+    #endif
+
+    #ifdef ESP32_ONEWIRE_H
+      timers.AddTimer(11, 6000); /* OneWire temp MQTT update */
+    #endif
+  #endif
 
 }
 
@@ -75,7 +96,6 @@ void NetReady() {
 void SetupPins() {
 	pinMode(13, INPUT);
   pinMode(12, OUTPUT);
-
 }
   
 #pragma endregion Setup
@@ -115,25 +135,42 @@ void loop(void) {
     }
   #endif
 
-  // motion = digitalRead(13);
-  // if (motion == 1) {
-  //   if (alert_sent == false) {
-  //     net_post("http://192.168.0.36/api?cmd=motion", "", httpResponse);
-  //     alert_sent = true;
-  //     digitalWrite(12, HIGH);
-  //     lcd_write(0, 0);
-  //   }
-  // } else {
-  //   if (alert_sent == true) {
-  //     alert_sent = false;
-  //     digitalWrite(12, LOW);
-  //     lcd_print(" ", 0);
-  //   }
+  #ifdef ESP32_DHT_H
+    if (timers.CheckTimer(0)) {
+      dht_getvalues(temp, hum);
+    }
 
-  // }
+    #ifdef ESP32_MQTT_H
+      if (timers.CheckTimer(10)) {
+        dht_getvalues(temp, hum);
+        if(mqtt_publish_temp_data(temp, hum)) {
+          counters[0]++;
+        } else {
+          counters[1]++;
+        }
+      }
+    #endif
+  #endif
+
+  #ifdef ESP32_ONEWIRE_H
+    if(timers.CheckTimer(1)) {
+      temp = ds_temp(0);
+    }
+
+    #ifdef ESP32_MQTT_H
+      if (timers.CheckTimer(11)) {
+        temp = ds_temp(0);
+        if(mqtt_publish_temp_data(temp)) {
+          counters[0]++;
+        } else {
+          counters[1]++;
+        }
+      }
+    #endif
+  #endif
 
   #ifdef ESP32_LCD_H
-    if (timers.CheckTimer(0)) {
+    if (timers.CheckTimer(3)) {
       lcd_print(String(counters[0]) + "|" + String(counters[1]) + "|" + String(counters[2]), 3);
 
       Wifi_Signal = WiFi.RSSI();
@@ -150,102 +187,6 @@ void loop(void) {
     }
   #endif
 
-  #ifdef ESP32_DHT_H
-    if (timers.CheckTimer(0)) {
-      dht_getvalues(temp, hum);
-      #ifdef ESP32_MQTT_H
-        mqtt_publish_temp_data(temp, hum);
-      #endif
-    }
-  #endif
-
-  #ifdef ESP32_ONEWIRE_H
-    if(timers.CheckTimer(0)) {
-      temp = ds_temp(0);
-      #ifdef ESP32_MQTT_H
-        mqtt_publish_temp_data(temp);
-      #endif
-    }
-  #endif
-
-  #ifdef ESP32_LCD_H
-    if (timers.CheckTimer(1)) {
-      httpStatus = net_get("http://192.168.0.30/data?src=dht", httpResponse);
-      if (httpStatus == HTTP_CODE_OK){
-        DeserializationError error = deserializeJson(doc, httpResponse);
-        if (!error) {
-          lcd_print(str_pad_s(String(doc["temp"]) + " F", 8), 0);
-          lcd_print(str_pad_s(String(doc["hum"]) + " %", 8), 1);
-        } else {
-          counters[1]++;
-        }
-      } else {
-        lcd_print(str_pad("NetErr:" + net_status_code(httpStatus), 8), 0);
-        lcd_print(str_pad("NetErr:" + net_status_code(httpStatus), 8), 1);
-        counters[1]++;
-      }
-      
-
-      httpStatus = net_get("http://192.168.0.35/data?src=onewire", httpResponse);
-      if (httpStatus == HTTP_CODE_OK){
-        DeserializationError error = deserializeJson(doc, httpResponse);
-        if (!error) {
-          lcd_print_r(str_pad_s(String(doc["temp"]) + " F", 12), 0);
-        } else {
-          counters[1]++;
-        }
-      } else {
-        lcd_print_r(str_pad("NetErr:" + net_status_code(httpStatus), 8), 0);
-        counters[1]++;
-      }
-
-      httpStatus = net_get("http://192.168.0.33/data?src=onewire", httpResponse);
-      if (httpStatus == HTTP_CODE_OK){
-        DeserializationError error = deserializeJson(doc, httpResponse);
-        if (!error) {
-          lcd_print_r(str_pad_s(String(doc["temp"]) + " F", 12), 1);
-        } else {
-          counters[1]++;
-        }
-      } else {
-        lcd_print_r(str_pad("NetErr:" + net_status_code(httpStatus), 8), 1);
-        counters[1]++;
-      }
-
-    }
-
-    // if (timers.CheckTimer(2)) {
-    //   httpStatus = net_get("http://192.168.0.35/data?src=onewire", httpResponse);
-    //   if (httpStatus == HTTP_CODE_OK){
-    //     DeserializationError error = deserializeJson(doc, httpResponse);
-    //     if (!error) {
-    //       lcd_print_r(str_pad_s(String(doc["temp"]) + " F", 12), 0);
-    //     } else {
-    //       counters[1]++;
-    //     }
-    //   } else {
-    //     lcd_print_r(str_pad("NetErr:" + net_status_code(httpStatus), 8), 0);
-    //     counters[1]++;
-    //   }
-    // }
-
-    // if (timers.CheckTimer(3)) {
-    //   httpStatus = net_get("http://192.168.0.33/data?src=onewire", httpResponse);
-    //   if (httpStatus == HTTP_CODE_OK){
-    //     DeserializationError error = deserializeJson(doc, httpResponse);
-    //     if (!error) {
-    //       lcd_print_r(str_pad_s(String(doc["temp"]) + " F", 12), 1);
-    //     } else {
-    //       counters[1]++;
-    //     }
-    //   } else {
-    //     lcd_print_r(str_pad("NetErr:" + net_status_code(httpStatus), 8), 1);
-    //     counters[1]++;
-    //   }
-    // }
-
-  #endif
-
   if (doBlink) {
     Blink();
     doBlink = false;
@@ -255,12 +196,15 @@ void loop(void) {
 #pragma region Handlers
 
 bool HandleSetParameter(String cmd) {
-  //PrintCore("OnSetParameter: " + cmd);
-  
-  String param = str_split(cmd, 1);
-  String value = str_split(cmd, 2);
+  String cmd_1 = str_split(cmd, 1);
+  int cmd_2 = str_int(cmd, 2);
+  int cmd_3 = str_int(cmd, 3);
 
-  return send_body(jsonField("param", String(param), true) + jsonField("value", String(value)));
+  if (cmd_1 == "timer") {
+    timers.SetTimer(cmd_2, cmd_3);
+  }
+
+  return send_body(jsonField("cmd_1", String(cmd_1), true) + jsonField("cmd_2", String(cmd_2)));
 }
 
 bool HandleLcdCommand(String& cmd) {
@@ -484,12 +428,21 @@ bool HandleResetCommand(String& cmd) {
   return send_msg("cleared");
 }
 
+bool HandleMQTTCommand(String& cmd) {
+
+  return false;
+}
+
 #pragma endregion Handlers
 
 // Runs on Core 0
 bool OnApiCommand(String& cmd) {
   String first_word = str_split(cmd, 0);
-  
+
+  if (first_word == "mqtt") {
+    return HandleMQTTCommand(cmd);
+  }
+
   if (first_word == "set") {
     return HandleSetParameter(cmd);
   }
@@ -530,13 +483,6 @@ bool OnApiCommand(String& cmd) {
       return send_body(jsonField("mode", String(mode), false));
     }
     return send_msg("invalid mode value");
-  }
-
-  if (first_word == "timer") {
-    int timer_id = str_int(cmd, 1);
-    int timer_delay = str_int(cmd, 2);
-    timers.SetTimer(timer_id, timer_delay);
-    return send_msg("set timer [" + String(timer_id) + "] to " + String(timer_delay) + " ms");
   }
 
   if (first_word == "mem") {
