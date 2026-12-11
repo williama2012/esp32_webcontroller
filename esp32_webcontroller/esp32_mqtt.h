@@ -152,13 +152,11 @@ static bool mqtt_publish_raw(const char *topic, const char *payload) {
 }
 
 // Publish an onewire reading (temperature only, no humidity).
-// Rate limited to one message per MQTT_PUBLISH_INTERVAL_MS.
 void mqtt_publish_temp_data(float temp) {
   mqtt_publish_raw(mqttTopic.c_str(), mqtt_payload(temp, 0.0f, false).c_str());
 }
 
 // Publish a DHT reading (temperature + humidity).
-// Rate limited to one message per MQTT_PUBLISH_INTERVAL_MS.
 void mqtt_publish_temp_data(float temp, float hum) {
   mqtt_publish_raw(mqttTopic.c_str(), mqtt_payload(temp, hum, true).c_str());
 }
