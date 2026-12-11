@@ -32,3 +32,4 @@
 *.app
 
 */build/
+/esp32_webcontroller/secrets.h
