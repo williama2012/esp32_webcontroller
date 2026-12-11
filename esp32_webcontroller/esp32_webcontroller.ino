@@ -48,6 +48,8 @@ void SetupTimers() {
   #endif
   
   #ifdef ESP32_MQTT_H
+    timers.AddTimer(30, 1000);
+    timers.AddTimer(31, 1000);
     #ifdef ESP32_DHT_H
       timers.AddTimer(10, 6000); /* DHT temp & hum MQTT update */
     #endif
@@ -122,11 +124,16 @@ float* temps;
 void loop(void) {
 
   #ifdef ESP32_MQTT_H
-    mqtt_loop();
+    if (timers.CheckTimer(30)) {
+      mqtt_loop();
+    }
+    
   #endif
 
   #ifdef ESP32_SUBSCRIBER_H
-    subscriber_loop();
+    if (timers.CheckTimer(31)) {
+      subscriber_loop();
+    }
   #endif
 
   #ifdef ESP32_LED_H
