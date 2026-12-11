@@ -327,7 +327,7 @@ void PulsePost(int pin, int value, int time) {
 
 #pragma endregion servo
 
-#pragma region Get_Handlers
+#pragma region GET_Handlers
 
 #ifdef ESP32_SITE_H
 void handleGetIndex() {
@@ -372,7 +372,7 @@ void handleGetId() {
 
 #pragma endregion Get_Handlers
 
-#pragma region Post_Handlers
+#pragma region POST_Handlers
 
 void handleMatrixWrite() {
   counters[2]++;
@@ -619,7 +619,6 @@ void handleMQTTPost() {
 }
 
 #pragma endregion Post_Handlers
-
 
 #pragma region Setup
 
