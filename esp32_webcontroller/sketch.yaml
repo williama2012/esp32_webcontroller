@@ -15,6 +15,7 @@ profiles:
       - Adafruit BusIO (1.17.4)
       - OneWire (2.3.8)
       - DallasTemperature (4.0.6)
+      - PubSubClient (2.8.0)
     programmer: ""
     port: COM3
     port_config:

@@ -34,6 +34,14 @@ void PreSetup() {
   #ifdef ESP32_ONEWIRE_H
     ds_init();
   #endif
+
+  #ifdef ESP32_MQTT_H
+    mqtt_init();
+  #endif
+
+  #ifdef ESP32_SUBSCRIBER_H
+    subscriber_init();
+  #endif
 }
 
 void NetReady() {
@@ -83,6 +91,14 @@ bool alert_sent = false;
 // Runs on Core 1
 void loop(void) {
 
+  #ifdef ESP32_MQTT_H
+    mqtt_loop();
+  #endif
+
+  #ifdef ESP32_SUBSCRIBER_H
+    subscriber_loop();
+  #endif
+
   #ifdef ESP32_LED_H
     if (led_loop_text != "") { 
       loop_text(led_loop_text);
@@ -122,7 +138,6 @@ void loop(void) {
       lcd_print_r(String(Wifi_Signal) + " dBm", 3);
 
       #ifdef ESP32_DHT_H
-        dht_getvalues(temp, hum);
         lcd_print_r(str_pad_s((String(temp) + " F"), 8), 0);
         lcd_print_r(str_pad_s((String(hum) + " %"), 8), 1);
       #endif
@@ -130,9 +145,21 @@ void loop(void) {
     }
   #endif
 
+  #ifdef ESP32_DHT_H
+    if (timers.CheckTimer(0)) {
+      dht_getvalues(temp, hum);
+      #ifdef ESP32_MQTT_H
+        mqtt_publish_data(temp, hum);
+      #endif
+    }
+  #endif
+
   #ifdef ESP32_ONEWIRE_H
     if(timers.CheckTimer(0)) {
       temp = ds_temp(0);
+      #ifdef ESP32_MQTT_H
+        mqtt_publish_data(temp);
+      #endif
     }
   #endif
 

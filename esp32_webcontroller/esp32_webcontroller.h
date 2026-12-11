@@ -6,11 +6,13 @@
 #include "esp32_server.h"
 #include "esp32_net.h"
 #include "esp32_timer.h"
+#include "esp32_mqtt.h"
 //#include "esp32_site.h"
 //#include "esp32_led.h"
 //#include "esp32_lcd.h"
 //#include "esp32_onewire.h"
 //#include "esp32_dht.h"
+//#include "esp32_subscriber.h"
 
 #define SERIAL_BAUDRATE 115200
 #define VERSION 20260717.01
@@ -608,11 +610,16 @@ void handleDataPost() {
   Serial.println(var);
   Serial.println(val);
   
-
   send_rec("ok");
 }
 
+
+void handleMQTTPost() {
+  //TODO: 
+}
+
 #pragma endregion Post_Handlers
+
 
 #pragma region Setup
 
@@ -647,6 +654,8 @@ void SetupServer() {
   server.on("/tone", HTTP_POST, handleToneWritePost);
   server.on("/api", HTTP_POST, handleApiPost);
   server.on("/data", HTTP_POST, handleDataPost);
+  server.on("/mqtt", HTTP_POST, handleMQTTPost);
+
 
   server.on("/pulse", HTTP_POST, handlePulsePost);
   server.on("/sweep", HTTP_POST, handleSweepPost);

@@ -1,0 +1,8 @@
+{
+  "broker_host": "192.168.0.41",
+  "broker_port": 1883,
+  "client_id": "mqtt-smoke-test",
+  "subscribe_topic": "esp32/+/data",
+  "publish_topic": "esp32/192.168.0.99/data",
+  "wait_seconds": 5
+}
