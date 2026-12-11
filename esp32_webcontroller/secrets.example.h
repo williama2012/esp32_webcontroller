@@ -1,8 +1,8 @@
 #ifndef SECRETS_H
 #define SECRETS_H
 
-const char *ssid = "CenturyLink5524";
-const char *password = "d6eeb78fh3dafd";
+const char *ssid = "";
+const char *password = "";
 
 // MQTT broker (mosquitto). Empty username = anonymous auth;
 // fill in mqtt_username/mqtt_password once authentication is enabled
