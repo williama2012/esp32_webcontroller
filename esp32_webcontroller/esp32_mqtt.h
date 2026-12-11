@@ -41,8 +41,6 @@ typedef void (*mqtt_message_handler_t)(const String &topic, const String &payloa
 #define MQTT_SOCKET_TIMEOUT_S 1
 // retry cadence when not connected
 #define MQTT_RECONNECT_DELAY_MS 5000
-// publish cadence, same rate temp_logger used to poll
-#define MQTT_PUBLISH_INTERVAL_MS 6000
 
 static WiFiClient _mqttWifi;
 static PubSubClient mqttClient(_mqttWifi);
@@ -144,7 +142,10 @@ static String mqtt_payload(float temp, float hum, bool include_hum) {
 // next loop() tick reconnects clean (no salvage on a half-open socket).
 static bool mqtt_publish_raw(const char *topic, const char *payload) {
   if (!mqttClient.connected()) { return false; }
-  if (mqttClient.publish(topic, payload)) { return true; }
+  if (mqttClient.publish(topic, payload)) { 
+    mqttLastPublish = millis();
+    return true; 
+  }
   PrintCore("MQTT publish failed; reconnecting");
   mqttClient.disconnect();
   return false;
@@ -152,19 +153,13 @@ static bool mqtt_publish_raw(const char *topic, const char *payload) {
 
 // Publish an onewire reading (temperature only, no humidity).
 // Rate limited to one message per MQTT_PUBLISH_INTERVAL_MS.
-void mqtt_publish_data(float temp) {
-  unsigned long now = millis();
-  if (now - mqttLastPublish < MQTT_PUBLISH_INTERVAL_MS) { return; }
-  mqttLastPublish = now;
+void mqtt_publish_temp_data(float temp) {
   mqtt_publish_raw(mqttTopic.c_str(), mqtt_payload(temp, 0.0f, false).c_str());
 }
 
 // Publish a DHT reading (temperature + humidity).
 // Rate limited to one message per MQTT_PUBLISH_INTERVAL_MS.
-void mqtt_publish_data(float temp, float hum) {
-  unsigned long now = millis();
-  if (now - mqttLastPublish < MQTT_PUBLISH_INTERVAL_MS) { return; }
-  mqttLastPublish = now;
+void mqtt_publish_temp_data(float temp, float hum) {
   mqtt_publish_raw(mqttTopic.c_str(), mqtt_payload(temp, hum, true).c_str());
 }
 

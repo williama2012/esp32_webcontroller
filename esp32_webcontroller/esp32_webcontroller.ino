@@ -1,5 +1,11 @@
 #include "esp32_webcontroller.h"
+
+#ifdef ESP32_LCD_H
+
+/* Only used for LCD. */
 #include <ArduinoJson.h>
+
+#endif
 
 uint8_t mode = 1;
 bool show_rssi = false;
@@ -10,6 +16,20 @@ bool serial_debug = false;
 
 int Wifi_Signal;
 String _net_response;
+uint32_t motion_0 = 0;
+uint32_t motion_1 = 0;
+
+int httpStatus;
+String httpResponse;
+uint16_t motion;
+uint32_t mem;
+bool alert_sent = false;
+
+#ifdef ESP32_LCD_H
+
+StaticJsonDocument<256> doc;
+
+#endif
 
 #pragma region Setup
 
@@ -78,16 +98,6 @@ float* temps;
 
 #pragma endregion Testing
 
-uint32_t motion_0 = 0;
-uint32_t motion_1 = 0;
-
-int httpStatus;
-String httpResponse;
-StaticJsonDocument<256> doc;
-uint16_t motion;
-uint32_t mem;
-bool alert_sent = false;
-
 // Runs on Core 1
 void loop(void) {
 
@@ -122,11 +132,6 @@ void loop(void) {
 
   // }
 
-  if (doBlink) {
-    Blink();
-    doBlink = false;
-  }
-
   #ifdef ESP32_LCD_H
     if (timers.CheckTimer(0)) {
       lcd_print(String(counters[0]) + "|" + String(counters[1]) + "|" + String(counters[2]), 3);
@@ -149,7 +154,7 @@ void loop(void) {
     if (timers.CheckTimer(0)) {
       dht_getvalues(temp, hum);
       #ifdef ESP32_MQTT_H
-        mqtt_publish_data(temp, hum);
+        mqtt_publish_temp_data(temp, hum);
       #endif
     }
   #endif
@@ -158,7 +163,7 @@ void loop(void) {
     if(timers.CheckTimer(0)) {
       temp = ds_temp(0);
       #ifdef ESP32_MQTT_H
-        mqtt_publish_data(temp);
+        mqtt_publish_temp_data(temp);
       #endif
     }
   #endif
@@ -241,6 +246,10 @@ void loop(void) {
 
   #endif
 
+  if (doBlink) {
+    Blink();
+    doBlink = false;
+  }
 }
 
 #pragma region Handlers
